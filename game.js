@@ -23,43 +23,38 @@
   ];
 
   // ──────────────────────────────────────────────────────
-  // Token 處理
+  // Token 處理(解密與比對已移至 Cloudflare Worker,前端不含答案)
   // ──────────────────────────────────────────────────────
-  const PASSPHRASE = 'bopowordle2026!@#xK9mP2vL';
-
   function getTokenFromURL() {
     const params = new URLSearchParams(window.location.search);
     return params.get('t');
   }
 
-  function decodeToken(token) {
-    try {
-      let s = token.replace(/-/g, '+').replace(/_/g, '/');
-      const pad = s.length % 4;
-      if (pad) s += '='.repeat(4 - pad);
-      const binary = atob(s);
-      const bytes = new Uint8Array(binary.length);
-      for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i) & 0xff;
-      const keyBytes = new TextEncoder().encode(PASSPHRASE);
-      const decoded = new Uint8Array(bytes.length);
-      for (let i = 0; i < bytes.length; i++) {
-        decoded[i] = bytes[i] ^ keyBytes[i % keyBytes.length];
-      }
-      const json = new TextDecoder('utf-8').decode(decoded);
-      return JSON.parse(json);
-    } catch (e) {
-      console.error('Token 解碼失敗', e);
-      return null;
+  async function callWorker(body) {
+    if (!CONFIG.RELAY_URL || CONFIG.RELAY_URL.includes('你的帳號')) {
+      throw new Error('CONFIG.RELAY_URL 未設定');
     }
+    const resp = await fetch(CONFIG.RELAY_URL, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'X-Wordle-Secret': CONFIG.SHARED_SECRET,
+      },
+      body: JSON.stringify(body),
+    });
+    if (!resp.ok) {
+      throw new Error(`Worker HTTP ${resp.status}`);
+    }
+    return await resp.json();
   }
 
   // ──────────────────────────────────────────────────────
-  // localStorage 進度
+  // localStorage 進度(不將答案明文寫入 key,避免 F12 Application 直接看到答案)
   // ──────────────────────────────────────────────────────
-  const LS_KEY_PREFIX = 'wordle_progress_';
+  const LS_KEY_PREFIX = 'wordle_progress_v2_';
   function getProgressKey(puzzle) {
     return LS_KEY_PREFIX + [
-      puzzle.issue, puzzle.date, puzzle.bopo, puzzle.userId, puzzle.guildId
+      puzzle.issue, puzzle.date, puzzle.userId, puzzle.guildId
     ].join('|');
   }
   function loadProgress(puzzle) {
@@ -72,29 +67,6 @@
     try {
       localStorage.setItem(getProgressKey(puzzle), JSON.stringify(data));
     } catch (e) { /* ignore */ }
-  }
-
-  // ──────────────────────────────────────────────────────
-  // 比對邏輯
-  // ──────────────────────────────────────────────────────
-  function evaluate(guess, answer) {
-    const n = answer.length;
-    const result = new Array(n).fill('absent');
-    const used = new Array(n).fill(false);
-    for (let i = 0; i < n; i++) {
-      if (guess[i] === answer[i]) { result[i] = 'correct'; used[i] = true; }
-    }
-    for (let i = 0; i < n; i++) {
-      if (result[i] === 'correct') continue;
-      for (let j = 0; j < n; j++) {
-        if (!used[j] && guess[i] === answer[j]) {
-          result[i] = 'present';
-          used[j] = true;
-          break;
-        }
-      }
-    }
-    return result;
   }
 
   // ──────────────────────────────────────────────────────
@@ -401,8 +373,23 @@
 
     clearInvalidRow();
 
-    const answerBopo = state.puzzle.bopo;
-    const statuses = evaluate(guessBopo, answerBopo);
+    let statuses;
+    try {
+      const res = await callWorker({
+        event: 'guess',
+        token: state.token,
+        guess: guessBopo,
+      });
+      if (!res || !Array.isArray(res.statuses) || res.statuses.length !== COLS) {
+        throw new Error('回傳格式異常');
+      }
+      statuses = res.statuses;
+    } catch (e) {
+      console.error('比對失敗', e);
+      showToast('連線失敗，請再試一次');
+      return;
+    }
+
     const attempt = { guess: guessBopo, word: '', statuses };
     state.attempts.push(attempt);
     const rIdx = state.attempts.length - 1;
@@ -494,8 +481,14 @@
       showError('沒有偵測到玩家連結。請從 Discord 點擊「Play now」按鈕進入。');
       return;
     }
-    const puzzle = decodeToken(token);
-    if (!puzzle || !puzzle.bopo || puzzle.bopo.length !== 5) {
+    let puzzle;
+    try {
+      const res = await callWorker({ event: 'init', token });
+      puzzle = res && res.puzzle;
+    } catch (e) {
+      console.error('初始化失敗', e);
+    }
+    if (!puzzle || !puzzle.issue || !puzzle.date) {
       showError('連結資料不正確或已過期。請從 Discord 重新點擊「Play now」按鈕。');
       return;
     }
