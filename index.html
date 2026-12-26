@@ -48,7 +48,7 @@ header {
   margin-bottom: 14px;
 }
 header h1 {
-  font-size: 24px;
+  font-size: 22px;
   letter-spacing: 3px;
   font-weight: 800;
   background: linear-gradient(135deg, #ffffff 0%, #b8d4ff 100%);
@@ -130,20 +130,17 @@ header .player { font-size: 12px; color: #7c8598; margin-top: 3px; }
 
 /* ── 候選詞區 ───────────────────────────────────────── */
 .suggestions {
+  display: none;
   width: 100%;
   max-width: 350px;
-  min-height: 60px;
   background: var(--surface);
   border: 1px solid var(--surface-border);
   border-radius: 12px;
-  padding: 12px 14px;
+  padding: 8px 12px;
   backdrop-filter: blur(8px);
   -webkit-backdrop-filter: blur(8px);
-  opacity: 0;
-  transition: opacity 0.2s ease;
-  pointer-events: none;
 }
-.suggestions.show { opacity: 1; pointer-events: auto; }
+.suggestions.show { display: block; }
 .suggestions .sug-title {
   font-size: 12px;
   color: var(--text-muted);
@@ -204,22 +201,51 @@ header .player { font-size: 12px; color: #7c8598; margin-top: 3px; }
 .key.absent  { background: #262a34; border-color: transparent; color: #6b7280; box-shadow: none; }
 .key.wide { flex: 0 0 72px; max-width: 72px; font-size: 13px; background: #3b4252; }
 
-/* ── 桌面版 layout(>=720px):候選詞放棋盤右側 ────── */
+/* ── 手機版緊湊排版(<720px):一螢幕同時顯示棋盤與鍵盤,不用往下拉 ── */
+@media (max-width: 719px) {
+  .container {
+    height: 100dvh;
+    min-height: 100dvh;
+    padding: 6px 8px 8px;
+    justify-content: space-between;
+  }
+  header { padding: 4px 0 6px; margin-bottom: 4px; }
+  header h1 { font-size: 18px; }
+  header .sub { font-size: 11px; margin-top: 2px; }
+  header .player { font-size: 11px; margin-top: 1px; }
+  .main-area { flex: 1 1 auto; justify-content: center; gap: 6px; min-height: 0; }
+  .board { max-width: 245px; gap: 4px; padding: 2px 0; }
+  .row { gap: 4px; }
+  .cell { font-size: 19px; border-radius: 7px; }
+  .suggestions { max-width: 280px; padding: 6px 10px; }
+  .keyboard { padding: 4px 2px 4px; margin-top: 4px; }
+  .kb-row { gap: 3px; margin-bottom: 4px; flex-wrap: nowrap; }
+  .key {
+    flex: 0 0 calc((100% - 27px) / 10);
+    min-width: 0;
+    max-width: none;
+    height: 38px;
+    font-size: 14px;
+    border-radius: 6px;
+  }
+  .key.wide { flex: 0 0 88px; max-width: 88px; font-size: 12px; }
+}
+
+/* ── 桌面版 layout(>=720px):棋盤置中,候選詞浮動顯示於右側 ────── */
 @media (min-width: 720px) {
   .main-area {
-    display: grid;
-    grid-template-columns: 350px 1fr;
-    grid-template-areas: "board sug";
-    gap: 28px;
-    align-items: start;
+    position: relative;
+    display: flex;
     justify-content: center;
+    align-items: flex-start;
   }
-  .board { grid-area: board; }
+  .board { margin: 0 auto; }
   .suggestions {
-    grid-area: sug;
-    max-width: 290px;
-    min-height: 220px;
-    margin-top: 8px;
+    position: absolute;
+    left: calc(50% + 195px);
+    top: 8px;
+    width: 230px;
+    max-width: 230px;
   }
 }
 
