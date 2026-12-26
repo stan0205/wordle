@@ -482,9 +482,11 @@
       return;
     }
     let puzzle;
+    let remoteProgress = null;
     try {
       const res = await callWorker({ event: 'init', token });
       puzzle = res && res.puzzle;
+      remoteProgress = (res && res.progress) || null;
     } catch (e) {
       console.error('初始化失敗', e);
     }
@@ -503,7 +505,17 @@
     buildBoard();
     buildKeyboard();
 
-    const prev = loadProgress(state.puzzle);
+    const localPrev = loadProgress(state.puzzle);
+    // 合併本機與雲端進度,取進度較新(嘗試次數較多或已完成)的那一份
+    let prev = localPrev;
+    if (remoteProgress) {
+      const localLen = (localPrev && localPrev.attempts) ? localPrev.attempts.length : 0;
+      const remoteLen = (remoteProgress.attempts) ? remoteProgress.attempts.length : 0;
+      if (!localPrev || remoteLen > localLen || (remoteProgress.finished && !localPrev.finished)) {
+        prev = remoteProgress;
+        saveProgress(state.puzzle, prev);
+      }
+    }
     let alreadyAnnounced = false;
 
     if (puzzle.readonly) {
