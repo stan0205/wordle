@@ -310,6 +310,8 @@
   // ──────────────────────────────────────────────────────
   function onKey(k) {
     if (state.finished) return;
+    // 送出中(等待 Worker 回應 + 翻牌動畫)鎖住所有按鍵,避免連按 Enter 重複送出
+    if (state.submitting) return;
 
     if (k === 'BACK') {
       // invalid 狀態下,按刪除就是收回 → 解除 invalid + 同時刪一格
@@ -373,6 +375,15 @@
 
     clearInvalidRow();
 
+    state.submitting = true;
+    try {
+      await doSubmit(guessBopo);
+    } finally {
+      state.submitting = false;
+    }
+  }
+
+  async function doSubmit(guessBopo) {
     let statuses;
     try {
       const res = await callWorker({
