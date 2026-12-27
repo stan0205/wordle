@@ -54,7 +54,7 @@
   const LS_KEY_PREFIX = 'wordle_progress_v2_';
   function getProgressKey(puzzle) {
     return LS_KEY_PREFIX + [
-      puzzle.issue, puzzle.date, puzzle.userId, puzzle.guildId
+      puzzle.issue, puzzle.date, puzzle.userId, puzzle.guildId, puzzle.r || 0
     ].join('|');
   }
   function loadProgress(puzzle) {
